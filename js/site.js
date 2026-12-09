@@ -94,9 +94,7 @@
       document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
     });
     if (focus) tab.focus();
-    const isTv = tab.id === 'tab-tv';
-    document.querySelectorAll('[data-tv-only]').forEach((x) => { x.hidden = !isTv; });
-    if (player) player.setShown(isTv);
+    if (player) player.refresh();
   };
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => select(t));
@@ -125,13 +123,16 @@
 
     let D = null, t = START, fi = 0, ni = 0, boardKey = '', shownFi = -1;
     const pxEls = rows.map((r) => r.querySelector('.px'));
-    let playing = !reduced, inView = false, shown = true, timer = 0, last = 0;
+    let playing = !reduced, inView = false, timer = 0, last = 0;
+    let views = [];   // the second screen and the student's screen, built once the recording loads
 
     /* colour swatches work with or without the recording */
     const swatches = [...document.querySelectorAll('.swatch')];
     swatches.forEach((s) => s.addEventListener('click', () => {
-      el.style.setProperty('--a', s.dataset.accent);
-      el.style.setProperty('--ab', s.dataset.bright);
+      document.querySelectorAll('.tv').forEach((x) => {
+        x.style.setProperty('--a', s.dataset.accent);
+        x.style.setProperty('--ab', s.dataset.bright);
+      });
       swatches.forEach((x) => x.setAttribute('aria-pressed', String(x === s)));
     }));
 
@@ -221,10 +222,14 @@
       actEl.textContent = 'Act ' + a[1];
       setBoard(a[4]);
       while (ni < D.news.length && D.news[ni][0] <= t) showNews(D.news[ni++], true);
+      const prices = D.assets.map((_, i) => a[3][i] + (b[3][i] - a[3][i]) * k);
+      const now = { t, fi, prices, left, act: a[1] };
+      views.forEach((v) => { if (v.visible()) v.render(now); });
     }
 
     function seek(to) {
       t = to; fi = 0; boardKey = ''; shownFi = -1;
+      views.forEach((v) => v.reset());
       bell.hidden = true;
       ni = D.news.findIndex((n) => n[0] > t);
       if (ni < 0) ni = D.news.length;
@@ -241,7 +246,7 @@
     }
 
     function update() {
-      const run = D && playing && inView && shown && !document.hidden;
+      const run = D && playing && inView && !document.hidden;
       if (run && !timer) { last = performance.now(); timer = setTimeout(step, 250); }
       else if (!run && timer) { clearTimeout(timer); timer = 0; }
       if (playBtn) playBtn.textContent = playing ? 'Pause' : 'Play';
@@ -249,19 +254,232 @@
 
     if (playBtn) playBtn.addEventListener('click', () => { playing = !playing; update(); });
     document.addEventListener('visibilitychange', update);
-    new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; update(); }, { threshold: 0.2 }).observe(el);
+    new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; update(); }, { threshold: 0.2 }).observe(el.closest('section') || el);
 
     // A script tag, not fetch, so the recording also plays when the page is opened as a file.
     const begin = () => {
       const s = document.createElement('script');
       s.src = 'data/replay.js';
-      s.onload = () => { if (!window.MM_REPLAY) return; D = window.MM_REPLAY; if (playBtn) playBtn.hidden = false; seek(START); update(); };
+      s.onload = () => {
+        if (!window.MM_REPLAY) return;
+        D = window.MM_REPLAY;
+        views = [makeWall(), makeStudent()].filter(Boolean);
+        if (playBtn) playBtn.hidden = false;
+        seek(START); update();
+      };
       document.head.appendChild(s);
     };
     const idle = (cb) => ('requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
     if (document.readyState === 'complete') idle(begin);
     else addEventListener('load', () => idle(begin), { once: true });
 
-    return { setShown(v) { shown = v; update(); } };
+    return { refresh() { if (D) render(); } };
+
+    /* ---- the other two screens, built from the same recording ---- */
+
+    // The M logo from the big screen's bar, without its <defs> (the clip path it uses stays on the big screen).
+    function logo() {
+      const l = el.querySelector('.tv-logo').cloneNode(true);
+      l.querySelectorAll('defs').forEach((d) => d.remove());
+      return l.outerHTML;
+    }
+    function esc(x) { return String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    // swap a panel's still picture for a live screen (the picture stays for anyone without the recording)
+    function mount(panelId, cls, label, html) {
+      const panel = document.getElementById(panelId);
+      if (!panel) return null;
+      const frame = panel.querySelector('.tv-frame');
+      const box = document.createElement('div');
+      box.className = 'tv ' + cls;
+      box.setAttribute('role', 'img');
+      box.setAttribute('aria-label', label);
+      box.innerHTML = html;
+      const a = el.style.getPropertyValue('--a');
+      if (a) { box.style.setProperty('--a', a); box.style.setProperty('--ab', el.style.getPropertyValue('--ab')); }
+      frame.replaceChildren(box);
+      return { panel, box };
+    }
+    // headlines that have appeared by time t, newest first
+    function headlinesBy(at, n) { return D.news.filter((x) => x[0] <= at).slice(-n).reverse(); }
+    function tagHtml(n) { return TAG[n[3]] ? `<span class="tag" data-kind="${n[3]}">${TAG[n[3]]}</span>` : ''; }
+
+    function makeWall() {
+      const m = mount('panel-wall', 'wall',
+        'MarketMind’s second screen during the same recorded game: a live price chart for each of the five markets, and every headline as it breaks.',
+        `<div class="tv-bar">${logo()}<span class="tv-clock" data-clock></span><span class="tv-act" data-act></span><span class="tv-code">join code <b>H4QZ7</b></span></div>
+         <div class="wall-body">
+           <div class="wall-mkts"><p class="tv-label">The market</p><div class="wall-grid">${D.assets.map((x, i) => `
+             <div class="wc" data-i="${i}"><p class="wc-top"><span class="sym">${esc(x.sym)}</span><span class="px"></span></p>
+               <p class="wc-sub"><span class="nm">${esc(x.name)}</span><span class="chg"></span></p>
+               <div class="wc-plot"><svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path class="wc-area"/><path class="wc-line"/></svg><span class="wc-dot"></span></div></div>`).join('')}
+           </div></div>
+           <div class="wall-news"><p class="tv-label">News</p><ol class="wall-list" data-list></ol></div>
+         </div>
+         <div class="wall-tape" aria-hidden="true"><p class="wall-tape-in" data-tape></p></div>`);
+      if (!m) return null;
+      const q = (s) => m.box.querySelector(s);
+      const cards = [...m.box.querySelectorAll('.wc')];
+      const list = q('[data-list]'), tape = q('[data-tape]');
+      const WINDOW = 150;   // seconds of history in each chart
+      let newsKey = '';
+      return {
+        visible: () => !m.panel.hidden,
+        reset() { newsKey = ''; },
+        render(now) {
+          q('[data-clock]').textContent = clock(now.left);
+          q('[data-act]').textContent = 'Act ' + now.act;
+          const from = Math.max(0, now.t - WINDOW);
+          const F = D.frames;
+          cards.forEach((card, i) => {
+            const p = now.prices[i], ch = (p / D.assets[i].open - 1) * 100;
+            card.querySelector('.px').textContent = money(p, DEC[i]);
+            card.querySelector('.chg').textContent = pct(ch);
+            card.classList.toggle('down', ch < 0);
+            const pts = [];
+            for (let j = 0; j <= now.fi; j++) if (F[j][0] >= from) pts.push([F[j][0], F[j][3][i]]);
+            pts.push([now.t, p]);
+            const lo = Math.min(...pts.map((x) => x[1])), hi = Math.max(...pts.map((x) => x[1]));
+            const pad = (hi - lo) * 0.12 || p * 0.01;
+            const span = Math.max(1, now.t - from);
+            const X = (s) => ((s - from) / span) * 200, Y = (v) => 60 - ((v - lo + pad) / (hi - lo + 2 * pad)) * 60;
+            const line = pts.map((x, j) => (j ? 'L' : 'M') + X(x[0]).toFixed(1) + ',' + Y(x[1]).toFixed(1)).join('');
+            card.querySelector('.wc-line').setAttribute('d', line);
+            card.querySelector('.wc-area').setAttribute('d', line + `L${X(pts[pts.length - 1][0]).toFixed(1)},60L${X(pts[0][0]).toFixed(1)},60Z`);
+            const dot = card.querySelector('.wc-dot');
+            dot.style.left = (X(now.t) / 2) + '%';
+            dot.style.top = (Y(p) / 0.6) + '%';
+          });
+          const items = headlinesBy(now.t, 8);
+          const key = items.map((x) => x[0]).join();
+          if (key !== newsKey) {
+            const fresh = newsKey !== '' && items.length && !newsKey.split(',').includes(String(items[0][0]));
+            newsKey = key;
+            list.innerHTML = items.map((n) => `<li class="${n[2] === 1 ? 'big' : ''}">${tagHtml(n)}<span>${esc(n[1])}</span></li>`).join('');
+            if (fresh && !reduced) list.firstElementChild.animate([{ opacity: 0, transform: 'translateY(-30%)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+            const run = items.map((n) => esc(n[1])).join(' &nbsp;•&nbsp; ');
+            tape.innerHTML = `<span>${run} &nbsp;•&nbsp; </span><span>${run} &nbsp;•&nbsp; </span>`;
+          }
+        },
+      };
+    }
+
+    function makeStudent() {
+      // One student's portfolio, by the game's own starting rules: $75,000 in cash and $25,000
+      // of shares split evenly across the first three markets, bought at each market's opening price.
+      const START_CASH = 75000, EACH = 25000 / 3, HELD = [0, 1, 2];
+      const units = D.assets.map((x, i) => (HELD.includes(i) ? EACH / x.open : 0));
+      const m = mount('panel-student', 'stu',
+        'A student’s screen during the same recorded game: the five markets down the left, a live price chart, the student’s holdings and the latest news.',
+        `<div class="stu-bar">${logo()}<span class="stu-live">Live</span><span class="tv-act" data-act></span><span class="tv-clock stu-clock" data-clock></span>
+           <dl class="stu-stats"><div><dt>Cash</dt><dd>${money(START_CASH, 0)}</dd></div><div><dt>Value</dt><dd data-value></dd></div><div><dt>P&amp;L</dt><dd data-pl></dd></div></dl></div>
+         <div class="stu-body">
+           <ol class="stu-list">${D.assets.map((x, i) => `<li data-i="${i}"><span class="sym">${esc(x.sym)}</span><span class="px"></span><span class="nm">${esc(x.name)}</span><span class="chg"></span></li>`).join('')}</ol>
+           <div class="stu-main">
+             <div class="stu-head"><p><span class="stu-sym" data-sym></span><span class="stu-nm" data-nm></span></p><p class="stu-px"><span data-px></span><span class="chg" data-chg></span></p></div>
+             <div class="stu-chart"><svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true" data-candles></svg><span class="stu-entry" data-entry hidden></span><div class="stu-axis" data-axis></div></div>
+             <p class="stu-hold"><span data-hold></span><span>This order <b>$25,000</b></span></p>
+             <div class="stu-order"><span class="chip">$10k</span><span class="chip on">$25k</span><span class="chip">Half</span><span class="chip">Max</span><span class="stu-amt">$ 25,000</span></div>
+             <div class="stu-trade"><span class="buy">Buy</span><span class="sell">Sell</span></div>
+           </div>
+           <div class="stu-side">
+             <p class="tv-label">Holdings</p>
+             ${HELD.map((i) => `<div class="stu-pos" data-i="${i}"><p><span class="sym">${esc(D.assets[i].sym)}</span><span class="long">Long</span></p><p><span class="val"></span><span class="gain"></span></p></div>`).join('')}
+             <p class="tv-label">News</p><ol class="stu-news" data-news></ol>
+           </div>
+         </div>`);
+      if (!m) return null;
+      const q = (s) => m.box.querySelector(s);
+      const rows = [...m.box.querySelectorAll('.stu-list li')];
+      const pos = [...m.box.querySelectorAll('.stu-pos')];
+      const svg = q('[data-candles]'), axis = q('[data-axis]'), entry = q('[data-entry]');
+      const ORDER = [2, 0, 4, 1, 3];   // the chart moves to another market every SHOW seconds, starting with oil
+      const SHOW = 14, CANDLE = 4, CANDLES = 24;
+      let newsKey = '', selShown = -1;
+      const signed = (v) => (v < 0 ? '−' : '+') + money(Math.abs(v), 0);
+      return {
+        visible: () => !m.panel.hidden,
+        reset() { newsKey = ''; selShown = -1; },
+        render(now) {
+          q('[data-clock]').textContent = clock(now.left);
+          q('[data-act]').textContent = 'Act ' + now.act;
+          const sel = ORDER[Math.floor(now.t / SHOW) % ORDER.length];
+          let value = START_CASH;
+          rows.forEach((row, i) => {
+            const p = now.prices[i], ch = (p / D.assets[i].open - 1) * 100;
+            row.querySelector('.px').textContent = money(p, DEC[i]);
+            row.querySelector('.chg').textContent = pct(ch);
+            row.classList.toggle('down', ch < 0);
+            row.classList.toggle('sel', i === sel);
+            value += units[i] * p;
+          });
+          q('[data-value]').textContent = money(value, 0);
+          const pl = (value / 100000 - 1) * 100;
+          const plEl = q('[data-pl]');
+          plEl.textContent = pct(pl);
+          plEl.classList.toggle('down', pl < 0);
+          pos.forEach((el2) => {
+            const i = Number(el2.dataset.i), v = units[i] * now.prices[i];
+            el2.querySelector('.val').textContent = money(v, 0);
+            const g = el2.querySelector('.gain');
+            g.textContent = signed(v - EACH);
+            el2.classList.toggle('down', v < EACH);
+          });
+
+          // the chosen market: header, candles, axis and the student's entry price
+          const A = D.assets[sel], p = now.prices[sel], ch = (p / A.open - 1) * 100;
+          q('[data-sym]').textContent = A.sym;
+          q('[data-nm]').textContent = A.name;
+          q('[data-px]').textContent = money(p, DEC[sel]);
+          const chEl = q('[data-chg]');
+          chEl.textContent = pct(ch);
+          chEl.classList.toggle('down', ch < 0);
+          q('[data-hold]').innerHTML = units[sel]
+            ? `You hold <b>${Math.round(units[sel]).toLocaleString('en-NZ')} ${esc(A.sym)}</b> worth <b>${money(units[sel] * p, 0)}</b>`
+            : `You hold no ${esc(A.sym)}`;
+          if (sel !== selShown && selShown !== -1 && !reduced) svg.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
+          selShown = sel;
+
+          const F = D.frames, from = Math.max(0, now.t - CANDLE * CANDLES);
+          const buckets = new Map();
+          const add = (s, v) => {
+            const kk = Math.floor(s / CANDLE);
+            const c = buckets.get(kk);
+            if (!c) buckets.set(kk, { o: v, h: v, l: v, c: v });
+            else { c.h = Math.max(c.h, v); c.l = Math.min(c.l, v); c.c = v; }
+          };
+          for (let j = 0; j <= now.fi; j++) if (F[j][0] >= from) add(F[j][0], F[j][3][sel]);
+          add(now.t, p);
+          const cs = [...buckets.entries()].sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+          let lo = Math.min(...cs.map((c) => c.l)), hi = Math.max(...cs.map((c) => c.h));
+          const pad = (hi - lo) * 0.15 || p * 0.01;
+          lo -= pad; hi += pad;
+          const Y = (v) => 120 - ((v - lo) / (hi - lo)) * 120;
+          const w = 300 / CANDLES;
+          svg.innerHTML = cs.map((c, j) => {
+            const x = j * w + w / 2, up = c.c >= c.o;
+            const top = Y(Math.max(c.o, c.c)), h = Math.max(0.8, Math.abs(Y(c.o) - Y(c.c)));
+            return `<line class="wick ${up ? 'up' : 'down'}" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(c.h).toFixed(1)}" y2="${Y(c.l).toFixed(1)}"/>`
+              + `<rect class="${up ? 'up' : 'down'}" x="${(x - w * 0.32).toFixed(1)}" y="${top.toFixed(1)}" width="${(w * 0.64).toFixed(1)}" height="${h.toFixed(1)}"/>`;
+          }).join('') + `<line class="now" x1="0" x2="300" y1="${Y(p).toFixed(1)}" y2="${Y(p).toFixed(1)}"/>`;
+          axis.innerHTML = [0.15, 0.38, 0.62, 0.85].map((f) => {
+            const v = hi - (hi - lo) * f;
+            return `<span style="top:${(f * 100).toFixed(1)}%">${money(v, Math.min(DEC[sel], 2))}</span>`;
+          }).join('');
+          const inRange = units[sel] && A.open > lo && A.open < hi;
+          entry.hidden = !inRange;
+          if (inRange) {
+            entry.textContent = 'You in at ' + money(A.open, 2);
+            entry.style.top = (Y(A.open) / 1.2) + '%';
+          }
+
+          const items = headlinesBy(now.t, 3);
+          const key = items.map((x) => x[0]).join();
+          if (key !== newsKey) {
+            newsKey = key;
+            q('[data-news]').innerHTML = items.map((n) => `<li class="${n[2] === 1 ? 'big' : ''}">${esc(n[1])}</li>`).join('');
+          }
+        },
+      };
+    }
   }
 })();
