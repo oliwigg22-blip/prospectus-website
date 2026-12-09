@@ -246,7 +246,7 @@
   /* the university switcher under the screens */
   const unisBox = document.querySelector('[data-unis]');
   if (unisBox) {
-    unisBox.innerHTML = '<span class="unis-label">Students never see the MarketMind name. Each copy carries its university’s own name, logo and colours. Try a made-up university, or your own logo:</span>'
+    unisBox.innerHTML = '<p class="unis-label"><strong>Students never see the MarketMind name.</strong> Each copy carries its university’s own name, logo and colours on every screen. Try a made-up university, or your own logo:</p>'
       + Object.entries(UNIS).map(([id, u]) => `<button class="uni" type="button" data-uni="${id}" aria-pressed="false">${u.crest(u.a)}${u.short}</button>`).join('')
       + '<label class="uni uni-try"><input class="vh" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif">Try your logo</label>';
     unisBox.hidden = false;

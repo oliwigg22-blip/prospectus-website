@@ -264,7 +264,8 @@ section[id] { scroll-margin-top: 88px; }
 .ctl:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { .ctl:hover { border-color: var(--mm-muted); } }
 .unis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.unis-label { flex-basis: 100%; color: var(--mm-muted); font-size: 0.875rem; margin-bottom: 2px; }
+.unis-label { flex-basis: 100%; color: var(--mm-muted); font-size: 0.9375rem; margin: 10px 0 4px; }
+.unis-label strong { display: block; color: var(--mm-text); font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; }
 .uni {
   display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; cursor: pointer;
   background: transparent; color: var(--mm-text); font: inherit; font-weight: 600; font-size: 0.875rem; line-height: 1;
