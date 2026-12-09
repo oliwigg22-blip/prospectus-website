@@ -372,7 +372,7 @@ section[id] { scroll-margin-top: 88px; }
   .tv-logo { font-size: 15px; gap: 6px; padding-right: 10px; }
   .tv-logo svg { width: 18px; height: 18px; }
   .tv-clock { font-size: 20px; }
-  .tv-act { font-size: 10px; padding: 2px 8px; }
+  .tv-act { font-size: 11px; padding: 2px 8px; }
   .tv-code { font-size: 11px; }
   .tv-code b { font-size: 15px; }
   .tv-body { grid-template-columns: 1fr; }
@@ -639,5 +639,5 @@ section[id] { scroll-margin-top: 88px; }
   .js .glance-list > [data-reveal]:not([data-in]) { opacity: 1; }
 }
 
-.hero-detail, .lead { text-wrap: pretty; }
+p, dd, li { text-wrap: pretty; }
 h1, h2, h3, dt, th { text-wrap: balance; }
