@@ -1,5 +1,5 @@
-/* Prospectus website. Small on purpose: copy buttons, the screen tabs, and the
-   big screen, which plays back one recorded MarketMind game (data/replay.js,
+/* Prospectus website. Small on purpose: copy buttons, the screen tabs, the made-up
+   universities, the welcome screen, and the MarketMind demo, which plays back one recorded game (data/replay.js,
    made by tools/make_replay.py from MarketMind's own recorder). */
 (() => {
   'use strict';
@@ -80,6 +80,240 @@
     minis.forEach((m) => mo.observe(m));
   }
 
+
+  /* ---- made-up universities ----
+     Each copy of MarketMind carries its own university's name, logo and colours. The demo
+     screens on this site show three invented universities, so no real university's logo
+     appears here. "Try your logo" shows the visitor's own file, which stays in their browser. */
+  const IVORY = '#f3ede4';
+  const UNIS = {
+    southmere: {
+      short: 'Southmere', top: 'Southmere', sub: 'University', game: 'Southmere Trading', a: '#2f6fe0', ab: '#7eaeff',
+      crest: (a) => `<svg class="crest" viewBox="0 0 40 48" aria-hidden="true"><path d="M3 3h34v21c0 11.5-8 18.5-17 21.5C11 42.5 3 35.5 3 24z" fill="${a}" stroke="${IVORY}" stroke-width="1.6"/><path d="M20 8.5l2.35 4.76 5.25.76-3.8 3.7.9 5.23L20 20.48l-4.7 2.47.9-5.23-3.8-3.7 5.25-.76z" fill="${IVORY}"/><path d="M8.5 29.5c2.9-2.1 5.8-2.1 8.7 0s5.8 2.1 8.7 0 4.4-1.6 5.6-.6M11.5 35.5c2.2-1.6 4.3-1.6 6.5 0s4.3 1.6 6.5 0 3.4-1.2 4.2-.6" fill="none" stroke="${IVORY}" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    },
+    ashby: {
+      short: 'Ashby Hill', top: 'Ashby Hill', sub: 'University', game: 'Ashby Hill Trading', a: '#1f9d6b', ab: '#4fd39a',
+      crest: (a) => `<svg class="crest" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.2" fill="${a}"/><circle cx="24" cy="24" r="19" fill="none" stroke="${IVORY}" stroke-width="1.3"/><circle cx="24" cy="19" r="5.4" fill="${IVORY}"/><path d="M8 34C11 28 15 25 19 25.5c2.5.3 4 2 5.5 4 2.3-4.5 5.3-6.9 8.5-6.5 3.2.4 5.6 4.2 7 11z" fill="${a}" stroke="${IVORY}" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 37.5h26" stroke="${IVORY}" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+    },
+    ferncroft: {
+      short: 'Ferncroft', top: 'Ferncroft', sub: 'University', game: 'Ferncroft Trading', a: '#b8233f', ab: '#ff7d92',
+      crest: (a) => `<svg class="crest" viewBox="0 0 40 48" aria-hidden="true"><path d="M3 19C3 9.5 10.6 3 20 3s17 6.5 17 16v26H3z" fill="${a}" stroke="${IVORY}" stroke-width="1.6"/><path d="M20 7.5c-5.6 4.6-6.3 11.2-.2 17 6-5.8 5.4-12.4.2-17z" fill="${IVORY}"/><path d="M20 10.5v13" stroke="${a}" stroke-width="1.1"/><path d="M6.5 30.5c4.6-1.7 9.2-1.3 12.7 1.2v9.8c-3.5-2.3-8.1-2.7-12.7-1zM33.5 30.5c-4.6-1.7-9.2-1.3-12.7 1.2v9.8c3.5-2.3 8.1-2.7 12.7-1z" fill="${IVORY}"/></svg>`,
+    },
+  };
+  let brand = { id: 'southmere', ...UNIS.southmere };
+  let welcome = null;
+
+  // the university's logo as it sits in a screen's top bar (or, larger, on the welcome screen)
+  function lockup(cls) {
+    if (brand.url) return `<span class="${cls} uni-logo uni-own"><span class="own-chip"><img src="${brand.url}" alt=""></span></span>`;
+    return `<span class="${cls} uni-logo uni-${brand.id}">${brand.crest(brand.a)}<span class="uni-word"><b>${brand.top}</b><small>${brand.sub}</small></span></span>`;
+  }
+
+  function applyBrand() {
+    document.querySelectorAll('.tv').forEach((tv) => {
+      tv.style.setProperty('--a', brand.a);
+      tv.style.setProperty('--ab', brand.ab);
+      tv.querySelectorAll('.tv-logo').forEach((l) => { l.outerHTML = lockup('tv-logo'); });
+    });
+    document.querySelectorAll('[data-wel-logo]').forEach((x) => { x.innerHTML = lockup('wel-mark'); });
+    document.querySelectorAll('[data-wel-game]').forEach((x) => { x.textContent = brand.game; x.hidden = !brand.game; });
+    document.querySelectorAll('button[data-uni]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.uni === brand.id)));
+    document.querySelectorAll('.uni-try').forEach((l) => l.toggleAttribute('data-on', brand.id === 'own'));
+    if (welcome) welcome.recolour();
+  }
+
+  // two screen colours from a visitor's logo: its most common strong colour, at a depth white text can sit on
+  function coloursFrom(img) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 48;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, 0, 0, 48, 48);
+      const d = x.getImageData(0, 0, 48, 48).data;
+      const bins = Array.from({ length: 24 }, () => ({ w: 0, h: 0, s: 0 }));
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), ch = mx - mn;
+        if (d[i + 3] < 160 || ch < 0.2 || mx < 0.16) continue;
+        let h = mx === r ? ((g - b) / ch) % 6 : mx === g ? (b - r) / ch + 2 : (r - g) / ch + 4;
+        h = (h * 60 + 360) % 360;
+        const bin = bins[Math.floor(h / 15) % 24];
+        bin.w += ch; bin.h += h * ch; bin.s += ch * ch;
+      }
+      const best = bins.reduce((p, q) => (q.w > p.w ? q : p));
+      if (best.w > 0.5) {
+        const h = best.h / best.w, sat = Math.min(0.8, 0.35 + best.s / best.w);
+        const warm = h > 35 && h < 80;   // yellows and golds go deeper, so white words stay readable
+        return [hsl(h, sat, warm ? 0.34 : 0.45), hsl(h, Math.min(0.92, sat + 0.1), 0.72)];
+      }
+    } catch { /* an image the browser won't read back: keep the default colours */ }
+    return ['#3a7bfd', '#6ea2ff'];
+  }
+  function hsl(h, s, l) {
+    const f = (n) => {
+      const k = (n + h / 30) % 12;
+      const v = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round(v * 255).toString(16).padStart(2, '0');
+    };
+    return '#' + f(0) + f(8) + f(4);
+  }
+
+  /* the university switcher under the screens */
+  const unisBox = document.querySelector('[data-unis]');
+  if (unisBox) {
+    unisBox.innerHTML = '<span class="unis-label">Each copy carries its university’s name, logo and colours. Try a made-up university, or your own logo:</span>'
+      + Object.entries(UNIS).map(([id, u]) => `<button class="uni" type="button" data-uni="${id}" aria-pressed="false">${u.crest(u.a)}${u.short}</button>`).join('')
+      + '<label class="uni uni-try"><input class="vh" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif">Try your logo</label>';
+    unisBox.hidden = false;
+    unisBox.querySelectorAll('button[data-uni]').forEach((b) => b.addEventListener('click', () => {
+      const old = brand.url;
+      brand = { id: b.dataset.uni, ...UNIS[b.dataset.uni] };
+      applyBrand();
+      if (old) URL.revokeObjectURL(old);
+    }));
+    const file = unisBox.querySelector('input[type="file"]');
+    file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      if (!f || !f.type.startsWith('image/')) return;
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => {
+        const old = brand.url;
+        const [a, ab] = coloursFrom(img);
+        brand = { id: 'own', game: '', a, ab, url };
+        applyBrand();
+        if (old) URL.revokeObjectURL(old);
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
+      file.value = '';
+    });
+  }
+
+  /* The welcome screen: a field of dots that rises and falls, rippling under the pointer.
+     Written for this site; it looks like the game's own welcome screen but shares no code. */
+  function makeWelcome(box, start) {
+    const cv = box.querySelector('canvas');
+    const ctx = cv && cv.getContext('2d');
+    if (!ctx) return null;
+    const panel = box.closest('[role="tabpanel"]');
+    const BG = [10, 8, 7], BUCKETS = 12;
+    const t0 = performance.now();
+    const now = () => (performance.now() - t0) / 1000;
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mix = (p, q, k) => p.map((v, i) => Math.round(v + (q[i] - v) * k));
+    let W = 0, H = 0, dpr = 1, gap = 20, unit = 1, low = BG, high = BG;
+    let ripples = [], raf = 0, inView = false, lastPoke = 0, sx = -1e4, sy = -1e4, leaving = false;
+
+    function size() {
+      const r = box.getBoundingClientRect();
+      if (!r.width) return false;
+      W = r.width; H = r.height;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      gap = Math.max(12, Math.min(22, W / 56));
+      unit = Math.max(0.45, W / 1200);
+      return true;
+    }
+    function poke(x, y, big) {
+      const r = big ? [3, 1300, 240, 0.02, 0.9] : [1.1, 430, 95, 0.048, 1.5];
+      ripples.push({ x, y, t: now(), str: r[0], spd: r[1] * unit, wid: r[2] * unit, frq: r[3] / unit, dec: r[4] });
+      if (ripples.length > 12) ripples.shift();
+    }
+    function height(x, y, tt) {
+      const u = x / (190 * unit), v = y / (190 * unit);
+      let h = 0.9 * Math.sin(u + 0.8 * Math.sin(v * 1.2 + tt * 0.24) + tt * 0.34)
+            + 0.7 * Math.sin(v * 1.15 - 0.8 * Math.cos(u * 0.9 - tt * 0.2) - tt * 0.27)
+            + 0.45 * Math.sin((u - v) * 0.75 + tt * 0.13);
+      h *= 0.8;
+      for (const r of ripples) {
+        const age = tt - r.t, d = Math.hypot(x - r.x, y - r.y), s = (d - age * r.spd) / r.wid;
+        const e = Math.exp(-age * r.dec - s * s);
+        if (e > 0.004) h += r.str * e * Math.sin((d - age * r.spd) * r.frq);
+      }
+      return h;
+    }
+    function draw() {
+      if (!W && !size()) return;
+      const tt = reduced ? 4 : now();
+      ripples = ripples.filter((r) => (tt - r.t) * r.dec < 6);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0a0807';
+      ctx.fillRect(0, 0, W, H);
+      const bk = Array.from({ length: BUCKETS }, () => []);
+      let row = 0;
+      for (let y = gap / 2; y < H; y += gap, row++) {
+        for (let x = gap / 2 + (row & 1 ? gap / 2 : 0); x < W; x += gap) {
+          let k = height(x, y, tt) * 0.5 + 0.5;
+          k = k < 0 ? 0 : k > 1 ? 1 : k;
+          bk[Math.min(BUCKETS - 1, (k * BUCKETS) | 0)].push(x, y, gap * (0.03 + 0.17 * k));
+        }
+      }
+      bk.forEach((arr, b) => {
+        if (!arr.length) return;
+        ctx.fillStyle = `rgb(${mix(low, high, b / (BUCKETS - 1))})`;
+        ctx.beginPath();
+        for (let i = 0; i < arr.length; i += 3) {
+          ctx.moveTo(arr[i] + arr[i + 2], arr[i + 1]);
+          ctx.arc(arr[i], arr[i + 1], arr[i + 2], 0, 6.2832);
+        }
+        ctx.fill();
+      });
+    }
+    const running = () => !reduced && inView && !panel.hidden && !document.hidden;
+    function frame() {
+      raf = 0;
+      if (!running()) return;
+      const tt = now();
+      // with no pointer about (a phone, or a still mouse) it still ripples now and then
+      if (!leaving && tt - lastPoke > 2.4 && Math.random() < 0.02) { poke(Math.random() * W, Math.random() * H, false); lastPoke = tt; }
+      draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function update() {
+      if (panel.hidden) return;
+      size();
+      if (running()) { if (!raf) raf = requestAnimationFrame(frame); }
+      else draw();
+    }
+    function recolour() {
+      low = mix(BG, rgb(brand.a), 0.4);
+      high = mix([182, 170, 158], rgb(brand.ab), 0.28);
+      if (!raf && !panel.hidden) draw();
+    }
+
+    box.addEventListener('pointermove', (e) => {
+      if (leaving || reduced) return;
+      const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if ((x - sx) ** 2 + (y - sy) ** 2 < 576) return;
+      sx = x; sy = y; lastPoke = now();
+      poke(x, y, false);
+    });
+    const go = (x, y, focus) => {
+      if (leaving) return;
+      leaving = true;
+      poke(x, y, true);
+      box.classList.add('leaving');
+      setTimeout(() => {
+        start(focus);
+        box.classList.remove('leaving');
+        leaving = false;
+        ripples = [];
+      }, reduced ? 0 : 850);
+    };
+    box.addEventListener('click', (e) => { const r = box.getBoundingClientRect(); go(e.clientX - r.left, e.clientY - r.top, false); });
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      go(W / 2, H / 2, true);
+    });
+    new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; update(); }, { threshold: 0.1 }).observe(box);
+    new ResizeObserver(() => { W = 0; update(); }).observe(box);
+    document.addEventListener('visibilitychange', update);
+    recolour();
+    return { update, recolour };
+  }
+
   /* the big screen */
   const tv = document.getElementById('tv');
   const player = tv ? makePlayer(tv) : null;
@@ -95,6 +329,7 @@
     });
     if (focus) tab.focus();
     if (player) player.refresh();
+    if (welcome) welcome.update();
   };
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => select(t));
@@ -106,6 +341,13 @@
       select(tabs[to], true);
     });
   });
+
+  const welBox = document.getElementById('welcome');
+  if (welBox) {
+    welcome = makeWelcome(welBox, (focus) => select(document.getElementById('tab-student'), focus));
+    if (welcome) select(document.getElementById('tab-welcome'));
+  }
+  applyBrand();
 
   function makePlayer(el) {
     const $ = (s) => el.querySelector(s);
@@ -126,15 +368,6 @@
     let playing = !reduced, inView = false, timer = 0, last = 0;
     let views = [];   // the second screen and the student's screen, built once the recording loads
 
-    /* colour swatches work with or without the recording */
-    const swatches = [...document.querySelectorAll('.swatch')];
-    swatches.forEach((s) => s.addEventListener('click', () => {
-      document.querySelectorAll('.tv').forEach((x) => {
-        x.style.setProperty('--a', s.dataset.accent);
-        x.style.setProperty('--ab', s.dataset.bright);
-      });
-      swatches.forEach((x) => x.setAttribute('aria-pressed', String(x === s)));
-    }));
 
     const money = (v, d) => '$' + v.toLocaleString('en-NZ', { minimumFractionDigits: d, maximumFractionDigits: d });
     const pct = (v) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%';
@@ -264,6 +497,7 @@
         if (!window.MM_REPLAY) return;
         D = window.MM_REPLAY;
         views = [makeWall(), makeStudent()].filter(Boolean);
+        applyBrand();
         if (playBtn) playBtn.hidden = false;
         seek(START); update();
       };
@@ -277,12 +511,8 @@
 
     /* ---- the other two screens, built from the same recording ---- */
 
-    // The M logo from the big screen's bar, without its <defs> (the clip path it uses stays on the big screen).
-    function logo() {
-      const l = el.querySelector('.tv-logo').cloneNode(true);
-      l.querySelectorAll('defs').forEach((d) => d.remove());
-      return l.outerHTML;
-    }
+    // the chosen university's logo, as in the room view's top bar
+    function logo() { return lockup('tv-logo'); }
     function esc(x) { return String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
     // swap a panel's still picture for a live screen (the picture stays for anyone without the recording)
     function mount(panelId, cls, label, html) {

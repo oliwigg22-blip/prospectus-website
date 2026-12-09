@@ -225,7 +225,7 @@ section[id] { scroll-margin-top: 88px; }
 .screens-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 32px; }
 .tabs { display: flex; gap: 8px; }
 @media (max-width: 640px) {
-  .tabs { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .tabs { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); }
   .tab { padding: 6px 8px; font-size: 0.875rem; line-height: 1.2; border-radius: 12px; }
 }
 .tab {
@@ -238,7 +238,7 @@ section[id] { scroll-margin-top: 88px; }
 .tab:active { transform: scale(0.97); }
 .tab[aria-selected="true"] { background: var(--mm-text); color: var(--mm-bg); border-color: var(--mm-text); }
 @media (hover: hover) and (pointer: fine) { .tab[aria-selected="false"]:hover { border-color: var(--mm-muted); } }
-.tab:focus-visible, .ctl:focus-visible, .swatch:focus-visible { outline-color: var(--mm-bright); }
+.tab:focus-visible, .ctl:focus-visible { outline-color: var(--mm-bright); }
 
 .tv-frame {
   border: 1px solid #2c2722; border-radius: 12px; overflow: hidden; /* taste-skill-ignore: copies MarketMind's own screen */
@@ -263,17 +263,20 @@ section[id] { scroll-margin-top: 88px; }
 }
 .ctl:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { .ctl:hover { border-color: var(--mm-muted); } }
-.swatches { display: flex; align-items: center; gap: 8px; }
-.swatch-label { color: var(--mm-muted); font-size: 0.875rem; margin-right: 4px; }
-.swatch {
-  width: 28px; height: 28px; border-radius: 50%; padding: 0; cursor: pointer;
-  background: var(--c); border: 2px solid var(--mm-bg);
-  box-shadow: 0 0 0 1px var(--mm-line); /* taste-skill-ignore: a control's own edge */
-  transition: box-shadow 160ms ease, transform 120ms var(--ease-out);
+.unis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.unis-label { flex-basis: 100%; color: var(--mm-muted); font-size: 0.875rem; margin-bottom: 2px; }
+.uni {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; cursor: pointer;
+  background: transparent; color: var(--mm-text); font: inherit; font-weight: 600; font-size: 0.875rem; line-height: 1;
+  border: 1px solid var(--mm-line); border-radius: 999px; /* taste-skill-ignore: a control's own edge */
+  transition: border-color 160ms ease, background-color 160ms ease, transform 120ms var(--ease-out);
 }
-.swatch:active { transform: scale(0.92); }
-.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--mm-text); } /* taste-skill-ignore: a control's own edge */
-@media (max-width: 640px) { .swatch-label { flex-basis: 100%; } .swatches { flex-wrap: wrap; } }
+.uni .crest { height: 22px; width: auto; flex: none; }
+.uni-try { padding-left: 14px; }
+.uni:active { transform: scale(0.97); }
+.uni[aria-pressed="true"], .uni-try[data-on] { border-color: var(--mm-text); background: color-mix(in srgb, var(--mm-text) 10%, transparent); }
+@media (hover: hover) and (pointer: fine) { .uni:hover { border-color: var(--mm-muted); } }
+.uni:focus-visible, .uni-try:focus-within { outline: 2px solid var(--mm-bright); outline-offset: 2px; }
 
 /* ---------- the big screen, rebuilt in HTML ---------- */
 .tv {
@@ -363,6 +366,38 @@ section[id] { scroll-margin-top: 88px; }
   .tv-bell:not([hidden]) .p1 .bar { animation-delay: 240ms; }
   .tv-bell:not([hidden]) .p3 .bar { animation-delay: 120ms; }
   @keyframes grow { from { transform: scaleY(0.2); opacity: 0; } }
+}
+
+/* ---------- a university's logo in the screens (made-up ones, or the visitor's own) ---------- */
+.uni-logo { --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; display: inline-flex; align-items: center; gap: 0.55em; line-height: 1; }
+.uni-logo .crest { width: auto; height: 2.1em; flex: none; }
+.uni-word { display: flex; flex-direction: column; gap: 0.24em; color: var(--mm-text); white-space: nowrap; }
+.uni-word b { font-size: 0.95em; }
+.uni-word small { font-size: 0.48em; font-weight: 500; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.78; }
+.uni-southmere .uni-word { font-family: var(--serif); }
+.uni-southmere b { font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.uni-ashby .uni-word { font-family: var(--serif); }
+.uni-ashby b { font-weight: 600; font-size: 1.05em; }
+.uni-ashby small { font-size: 0.62em; font-style: italic; letter-spacing: 0.04em; text-transform: none; }
+.uni-ferncroft b { font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
+.own-chip { display: inline-grid; place-items: center; height: 2.3em; padding: 0.28em 0.6em; background: var(--ivory); border-radius: 0.3em; }
+.own-chip img { height: 100%; width: auto; max-width: 9em; object-fit: contain; }
+
+/* ---------- the welcome screen, live (site.js draws the dots) ---------- */
+.tv.welcome { display: grid; grid-template-rows: 1fr; place-items: center; cursor: pointer; background: #0a0807; }
+.tv.welcome:focus-visible { outline: 2px solid var(--ab); outline-offset: -4px; }
+.wel-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tv.welcome::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 120% at 50% 46%, rgba(10, 8, 7, 0) 38%, rgba(10, 8, 7, 0.5) 76%, rgba(10, 8, 7, 0.92) 100%); } /* taste-skill-ignore: the game's own vignette */
+.wel-center { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 1.5cqw; text-align: center; pointer-events: none; }
+.wel-center::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 46%; width: 62cqw; height: 30cqw; transform: translate(-50%, -50%); background: radial-gradient(ellipse at center, #0a0807 0%, rgba(10, 8, 7, 0.9) 42%, rgba(10, 8, 7, 0.55) 66%, rgba(10, 8, 7, 0) 100%); } /* taste-skill-ignore: keeps the dots off the logo */
+.wel-mark { font-size: 3.3cqw; }
+.wel-game { color: var(--mm-text); font-weight: 600; font-size: max(13px, 1.25cqw); opacity: 0.85; }
+.wel-prompt { color: var(--ab); font-weight: 700; font-size: max(11px, 0.8cqw); letter-spacing: 0.32em; text-transform: uppercase; }
+.tv.welcome .wel-center { transition: opacity 600ms var(--ease-out), transform 800ms var(--ease-out); }
+.tv.welcome.leaving .wel-center { opacity: 0; transform: scale(1.05); }
+@media (prefers-reduced-motion: no-preference) {
+  .wel-prompt { animation: wel-pulse 2.6s ease-in-out infinite; }
+  @keyframes wel-pulse { 50% { opacity: 0.7; } }
 }
 
 /* ---------- the second screen, live (built by site.js from the same recording) ---------- */
@@ -504,6 +539,13 @@ section[id] { scroll-margin-top: 88px; }
   .tv-news .tag { font-size: 9.5px; padding: 1px 5px; }
   .tv-news .headline { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .tv-bell { inset: 49px 0 0 0; gap: 18px; }
+  .tv-logo.uni-logo { font-size: 13px; }
+  .tv.welcome { aspect-ratio: 4 / 5; }
+  .wel-center { gap: 12px; padding: 16px; }
+  .wel-center::before { width: 110%; height: 60%; }
+  .wel-mark { font-size: 21px; }
+  .wel-game { font-size: 14px; }
+  .wel-prompt { font-size: 10.5px; }
   .wall, .stu { grid-template-rows: auto auto auto; }
   .wall-body { grid-template-columns: 1fr; }
   .wall-mkts { padding: 12px 14px; }

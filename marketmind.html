@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/Manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=20261210a">
+<link rel="stylesheet" href="css/site.css?v=20261210d">
 <script>(function(h){h.classList.add('js');try{if(!sessionStorage.getItem('intro-seen')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){h.classList.add('intro-on');sessionStorage.setItem('intro-seen','1')}}catch(e){}})(document.documentElement)</script>
 </head>
 <body>
@@ -59,6 +59,22 @@
 
   <section class="screens" id="screens" aria-label="MarketMind's screens">
     <div class="wrap">
+
+      <div class="panel" role="tabpanel" id="panel-welcome" aria-labelledby="tab-welcome" hidden>
+        <div class="tv-frame">
+          <div class="tv welcome" id="welcome" data-ui role="button" tabindex="0" aria-label="The welcome screen students see first, in a made-up university’s colours. Press it to start, as a student would.">
+            <canvas class="wel-canvas" aria-hidden="true"></canvas>
+            <div class="wel-center">
+              <span class="wel-logo" data-wel-logo></span>
+              <p class="wel-game" data-wel-game></p>
+              <p class="wel-prompt">Click anywhere to start trading</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <p class="caption">The first thing each student sees, in their university’s name and colours. The dots ripple as they move the mouse, and a click takes them into the game.</p>
+        </div>
+      </div>
 
       <div class="panel" role="tabpanel" id="panel-tv" aria-labelledby="tab-tv">
         <div class="tv-frame">
@@ -127,19 +143,14 @@
       </div>
       <div class="screens-foot">
         <div class="tabs" role="tablist" aria-label="Choose a screen">
+          <button class="tab" type="button" role="tab" id="tab-welcome" aria-controls="panel-welcome" aria-selected="false" tabindex="-1">Welcome</button>
           <button class="tab" type="button" role="tab" id="tab-tv" aria-controls="panel-tv" aria-selected="true">The room</button>
           <button class="tab" type="button" role="tab" id="tab-wall" aria-controls="panel-wall" aria-selected="false" tabindex="-1">Charts and news</button>
           <button class="tab" type="button" role="tab" id="tab-student" aria-controls="panel-student" aria-selected="false" tabindex="-1">A student’s view</button>
         </div>
         <div class="tv-controls" data-tv-only>
           <button class="ctl" type="button" data-play hidden>Pause</button>
-          <div class="swatches" role="group" aria-label="Try another university colour">
-            <span class="swatch-label">Each copy is in its university’s colours. Try one:</span>
-            <button class="swatch" type="button" style="--c:#3a7bfd" data-accent="#3a7bfd" data-bright="#6ea2ff" aria-pressed="true"><span class="vh">Blue</span></button>
-            <button class="swatch" type="button" style="--c:#1f9d6b" data-accent="#1f9d6b" data-bright="#4fd39a" aria-pressed="false"><span class="vh">Green</span></button>
-            <button class="swatch" type="button" style="--c:#c8323c" data-accent="#c8323c" data-bright="#ff7a7f" aria-pressed="false"><span class="vh">Red</span></button>
-            <button class="swatch" type="button" style="--c:#7a4fd8" data-accent="#7a4fd8" data-bright="#a993ff" aria-pressed="false"><span class="vh">Purple</span></button>
-          </div>
+          <div class="unis" role="group" aria-label="Pick a university" data-unis hidden></div>
         </div>
       </div>
     </div>
@@ -263,6 +274,6 @@
     <p class="foot-legal">© 2026 Prospectus Limited, Auckland, New Zealand. NZBN 9429054142640.</p>
   </div>
 </footer>
-<script src="js/site.js?v=20261210a" defer></script>
+<script src="js/site.js?v=20261210d" defer></script>
 </body>
 </html>
