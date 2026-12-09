@@ -380,8 +380,10 @@ section[id] { scroll-margin-top: 88px; }
 .uni-ashby b { font-weight: 600; font-size: 1.05em; }
 .uni-ashby small { font-size: 0.62em; font-style: italic; letter-spacing: 0.04em; text-transform: none; }
 .uni-ferncroft b { font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
-.own-chip { display: inline-grid; place-items: center; height: 2.3em; padding: 0.28em 0.6em; background: var(--ivory); border-radius: 0.3em; }
-.own-chip img { height: 100%; width: auto; max-width: 9em; object-fit: contain; }
+/* A visitor's logo: site.js trims its empty margins, then sizes it by its shape (--lw, --lh) so a square
+   crest and a long wordmark carry about the same weight. The chip takes the logo's own background colour. */
+.own-chip { display: inline-grid; place-items: center; padding: 0.3em 0.55em; background: var(--chip, var(--ivory)); border-radius: 0.3em; }
+.own-chip img { width: var(--lw, auto); height: var(--lh, 1.6em); max-width: none; object-fit: contain; display: block; }
 
 /* ---------- the welcome screen, live (site.js draws the dots) ---------- */
 .tv.welcome { display: grid; grid-template-rows: 1fr; place-items: center; cursor: pointer; background: #0a0807; }

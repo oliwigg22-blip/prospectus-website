@@ -105,7 +105,10 @@
 
   // the university's logo as it sits in a screen's top bar (or, larger, on the welcome screen)
   function lockup(cls) {
-    if (brand.url) return `<span class="${cls} uni-logo uni-own"><span class="own-chip"><img src="${brand.url}" alt=""></span></span>`;
+    if (brand.url) {
+      const style = `--lw:${brand.lw}em;--lh:${brand.lh}em;--chip:${brand.chip}`;
+      return `<span class="${cls} uni-logo uni-own"><span class="own-chip" style="${style}"><img src="${brand.url}" alt=""></span></span>`;
+    }
     return `<span class="${cls} uni-logo uni-${brand.id}">${brand.crest(brand.a)}<span class="uni-word"><b>${brand.top}</b><small>${brand.sub}</small></span></span>`;
   }
 
@@ -158,6 +161,88 @@
     return '#' + f(0) + f(8) + f(4);
   }
 
+  /* A visitor's logo, made to sit well whatever file they give us: the empty margin around it is
+     trimmed, it is sized by its shape (a square crest and a long wordmark get about the same area,
+     inside a height and width limit), and its chip takes the logo's own background, or a dark one
+     for a white logo on a clear background. Everything happens in the visitor's browser. */
+  const LOGO_AREA = 2.56, LOGO_HMIN = 0.7, LOGO_HMAX = 1.75, LOGO_WMAX = 8.5;   // in em
+  function loadImage(src) {
+    return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+  }
+  async function fitLogo(f) {
+    let src = URL.createObjectURL(f);
+    try {
+      if (f.type === 'image/svg+xml') {
+        // an SVG with only a viewBox has no size of its own; give it one so it can be measured and drawn
+        const text = await f.text();
+        const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+        if (svg && svg.nodeName.toLowerCase() === 'svg') {
+          const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+          const w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
+          const r = vb.length === 4 && vb[2] > 0 && vb[3] > 0 ? vb[2] / vb[3] : (w > 0 && h > 0 ? w / h : 1);
+          svg.setAttribute('width', String(Math.round(800 * Math.min(r, 1))));
+          svg.setAttribute('height', String(Math.round(800 / Math.max(r, 1))));
+          URL.revokeObjectURL(src);
+          src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+        }
+      }
+      const img = await loadImage(src);
+      const W = img.naturalWidth || 800, H = img.naturalHeight || 400;
+      let out = { img, url: src, r: W / H, chip: 'var(--ivory)' };
+      try {
+        const k = Math.min(1, 1200 / Math.max(W, H));
+        const cw = Math.max(1, Math.round(W * k)), ch = Math.max(1, Math.round(H * k));
+        const c = document.createElement('canvas');
+        c.width = cw; c.height = ch;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(img, 0, 0, cw, ch);
+        const d = x.getImageData(0, 0, cw, ch).data;
+        const at = (i) => [d[i], d[i + 1], d[i + 2], d[i + 3]];
+        const corners = [0, (cw - 1) * 4, (ch - 1) * cw * 4, ((ch - 1) * cw + cw - 1) * 4].map(at);
+        const near = (p, q, t) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < t;
+        // a solid background: all four corners opaque and the same colour
+        const bg = corners.every((p) => p[3] > 245 && near(p, corners[0], 36)) ? corners[0] : null;
+        let x0 = cw, y0 = ch, x1 = -1, y1 = -1, lum = 0, n = 0;
+        for (let y = 0; y < ch; y++) {
+          for (let xx = 0; xx < cw; xx++) {
+            const i = (y * cw + xx) * 4;
+            if (d[i + 3] < 24) continue;
+            if (bg && near([d[i], d[i + 1], d[i + 2]], bg, 60)) continue;
+            if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y;
+            lum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++;
+          }
+        }
+        if (x1 >= x0 && y1 >= y0) {
+          const pad = Math.round(0.03 * Math.max(x1 - x0, y1 - y0));
+          x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+          x1 = Math.min(cw - 1, x1 + pad); y1 = Math.min(ch - 1, y1 + pad);
+          const tw = x1 - x0 + 1, th = y1 - y0 + 1;
+          const t = document.createElement('canvas');
+          t.width = tw; t.height = th;
+          t.getContext('2d').drawImage(c, x0, y0, tw, th, 0, 0, tw, th);
+          const blob = await new Promise((ok) => t.toBlob(ok, 'image/png'));
+          if (blob) {
+            URL.revokeObjectURL(src);
+            const url = URL.createObjectURL(blob);
+            out = { img: await loadImage(url), url, r: tw / th, chip: 'var(--ivory)' };
+          }
+        }
+        if (bg) out.chip = `rgb(${bg[0]},${bg[1]},${bg[2]})`;
+        else if (n && lum / n > 200) out.chip = '#1d1a17';   // a white logo on a clear background
+      } catch { /* a file the browser won't read back: show it whole, sized by its shape */ }
+      // the same area whatever the shape, inside the height and width limits
+      let lh = Math.sqrt(LOGO_AREA / out.r), lw = lh * out.r;
+      if (lh > LOGO_HMAX) { lh = LOGO_HMAX; lw = lh * out.r; }
+      if (lw > LOGO_WMAX) { lw = LOGO_WMAX; lh = lw / out.r; }
+      if (lh < LOGO_HMIN && LOGO_HMIN * out.r <= LOGO_WMAX) { lh = LOGO_HMIN; lw = lh * out.r; }
+      out.lw = +lw.toFixed(3); out.lh = +lh.toFixed(3);
+      return out;
+    } catch (e) {
+      URL.revokeObjectURL(src);
+      throw e;
+    }
+  }
+
   /* the university switcher under the screens */
   const unisBox = document.querySelector('[data-unis]');
   if (unisBox) {
@@ -172,21 +257,17 @@
       if (old) URL.revokeObjectURL(old);
     }));
     const file = unisBox.querySelector('input[type="file"]');
-    file.addEventListener('change', () => {
+    file.addEventListener('change', async () => {
       const f = file.files && file.files[0];
-      if (!f || !f.type.startsWith('image/')) return;
-      const url = URL.createObjectURL(f);
-      const img = new Image();
-      img.onload = () => {
-        const old = brand.url;
-        const [a, ab] = coloursFrom(img);
-        brand = { id: 'own', game: '', a, ab, url };
-        applyBrand();
-        if (old) URL.revokeObjectURL(old);
-      };
-      img.onerror = () => URL.revokeObjectURL(url);
-      img.src = url;
       file.value = '';
+      if (!f || !f.type.startsWith('image/')) return;
+      const logo = await fitLogo(f).catch(() => null);
+      if (!logo) return;
+      const old = brand.url;
+      const [a, ab] = coloursFrom(logo.img);
+      brand = { id: 'own', game: '', a, ab, url: logo.url, lw: logo.lw, lh: logo.lh, chip: logo.chip };
+      applyBrand();
+      if (old) URL.revokeObjectURL(old);
     });
   }
 
