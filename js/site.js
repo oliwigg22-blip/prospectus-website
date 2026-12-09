@@ -246,7 +246,7 @@
   /* the university switcher under the screens */
   const unisBox = document.querySelector('[data-unis]');
   if (unisBox) {
-    unisBox.innerHTML = '<span class="unis-label">Each copy carries its university’s name, logo and colours. Try a made-up university, or your own logo:</span>'
+    unisBox.innerHTML = '<span class="unis-label">Students never see the MarketMind name. Each copy carries its university’s own name, logo and colours. Try a made-up university, or your own logo:</span>'
       + Object.entries(UNIS).map(([id, u]) => `<button class="uni" type="button" data-uni="${id}" aria-pressed="false">${u.crest(u.a)}${u.short}</button>`).join('')
       + '<label class="uni uni-try"><input class="vh" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif">Try your logo</label>';
     unisBox.hidden = false;
@@ -682,58 +682,124 @@
       const m = mount('panel-student', 'stu',
         'A student’s view of the same recorded game: the five markets down the left, a live price chart, the student’s holdings and the latest news.',
         `<div class="stu-bar">${logo()}<span class="stu-live">Live</span><span class="tv-act" data-act></span><span class="tv-clock stu-clock" data-clock></span>
-           <dl class="stu-stats"><div><dt>Cash</dt><dd>${money(START_CASH, 0)}</dd></div><div><dt>Value</dt><dd data-value></dd></div><div><dt>P&amp;L</dt><dd data-pl></dd></div></dl></div>
+           <dl class="stu-stats"><div><dt>Cash</dt><dd data-cash>${money(START_CASH, 0)}</dd></div><div><dt>Value</dt><dd data-value></dd></div><div><dt>P&amp;L</dt><dd data-pl></dd></div></dl></div>
          <div class="stu-body">
            <ol class="stu-list">${D.assets.map((x, i) => `<li data-i="${i}"><span class="sym">${esc(x.sym)}</span><span class="px"></span><span class="nm">${esc(x.name)}</span><span class="chg"></span></li>`).join('')}</ol>
            <div class="stu-main">
              <div class="stu-head"><p><span class="stu-sym" data-sym></span><span class="stu-nm" data-nm></span></p><p class="stu-px"><span data-px></span><span class="chg" data-chg></span></p></div>
-             <div class="stu-chart"><svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true" data-candles></svg><span class="stu-entry" data-entry hidden></span><div class="stu-axis" data-axis></div></div>
-             <p class="stu-hold"><span data-hold></span><span>This order <b>$25,000</b></span></p>
-             <div class="stu-order"><span class="chip">$10k</span><span class="chip on">$25k</span><span class="chip">Half</span><span class="chip">Max</span><span class="stu-amt">$ 25,000</span></div>
-             <div class="stu-trade"><span class="buy">Buy</span><span class="sell">Sell</span></div>
+             <div class="stu-chart"><svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true" data-candles></svg><span class="stu-entry" data-entry hidden></span><div class="stu-axis" data-axis></div><p class="stu-toast" data-toast></p></div>
+             <p class="stu-hold"><span data-hold></span><span>This order <b data-order>$25,000</b></span></p>
+             <div class="stu-order"><span class="chip" data-chip="10k">$10k</span><span class="chip on" data-chip="25k">$25k</span><span class="chip" data-chip="half">Half</span><span class="chip" data-chip="max">Max</span><span class="stu-amt" data-amt>$ 25,000</span></div>
+             <div class="stu-trade"><span class="buy" data-btn="buy">Buy</span><span class="sell" data-btn="sell">Sell</span></div>
            </div>
            <div class="stu-side">
              <p class="tv-label">Holdings</p>
-             ${HELD.map((i) => `<div class="stu-pos" data-i="${i}"><p><span class="sym">${esc(D.assets[i].sym)}</span><span class="long">Long</span></p><p><span class="val"></span><span class="gain"></span></p></div>`).join('')}
+             <div data-pos></div>
              <p class="tv-label">News</p><ol class="stu-news" data-news></ol>
            </div>
-         </div>`);
+         </div>
+         <div class="stu-cursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 2l15 11-6.5 1.2L16 21l-3 1.4-3.4-6.6L4 20z"/></svg></div>
+         <i class="stu-ripple" aria-hidden="true"></i>`);
       if (!m) return null;
       const q = (s) => m.box.querySelector(s);
       const rows = [...m.box.querySelectorAll('.stu-list li')];
-      const pos = [...m.box.querySelectorAll('.stu-pos')];
       const svg = q('[data-candles]'), axis = q('[data-axis]'), entry = q('[data-entry]');
-      const ORDER = [2, 0, 4, 1, 3];   // the chart moves to another market every SHOW seconds, starting with oil
+      const posBox = q('[data-pos]'), toast = q('[data-toast]'), cursor = q('.stu-cursor'), ripple = q('.stu-ripple');
+      const chips = [...m.box.querySelectorAll('[data-chip]')], btns = [...m.box.querySelectorAll('[data-btn]')];
+      const ORDER = [2, 0, 4, 1, 3];   // the student moves to another market every SHOW seconds, starting with oil
       const SHOW = 14, CANDLE = 4, CANDLES = 24;
-      let newsKey = '', selShown = -1;
+      let newsKey = '', selShown = -1, posKey = '';
+      if (reduced) cursor.hidden = ripple.hidden = true;
+
+      /* The student's clicks. Every SHOW seconds a cursor picks the next market, picks an amount and
+         presses Buy or Sell, and the trade lands at the recorded price. Everything is worked out from
+         the replay's clock, so looping, pausing and skipping stay consistent. */
+      const PICK = 0.8, CHIP = 4.8, TRADE = 7.8, REST = 11.4, MOVE = 0.8, TOAST = 2.8;
+      const eio = (x) => {   // cubic-bezier(0.77, 0, 0.175, 1): the cursor's deliberate moves
+        let lo = 0, hi = 1;
+        for (let j = 0; j < 22; j++) {
+          const m2 = (lo + hi) / 2, u2 = 1 - m2;
+          const bx = 3 * u2 * u2 * m2 * 0.77 + 3 * u2 * m2 * m2 * 0.175 + m2 * m2 * m2;
+          if (bx < x) lo = m2; else hi = m2;
+        }
+        const m2 = (lo + hi) / 2, u2 = 1 - m2;
+        return 3 * u2 * m2 * m2 + m2 * m2 * m2;
+      };
+      function priceAt(i, at) {
+        const F = D.frames;
+        let lo = 0, hi = F.length - 1;
+        if (at <= F[0][0]) return F[0][3][i];
+        if (at >= F[hi][0]) return F[hi][3][i];
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (F[mid][0] <= at) lo = mid; else hi = mid; }
+        const k2 = (at - F[lo][0]) / (F[hi][0] - F[lo][0] || 1);
+        return F[lo][3][i] + (F[hi][3][i] - F[lo][3][i]) * k2;
+      }
+      // what the student does in cycle k, given their cash and holdings at that moment
+      function decide(k, cash, u) {
+        const i = ORDER[((k % ORDER.length) + ORDER.length) % ORDER.length];
+        if (k % 3 === 2 && u[i] > 0) return { i, side: 'sell', chip: 'half' };
+        const want = k % 2 ? 10000 : 25000;
+        if (cash >= want) return { i, side: 'buy', chip: want === 10000 ? '10k' : '25k', amt: want };
+        if (cash >= 2000) return { i, side: 'buy', chip: 'max', amt: Math.floor(cash) };
+        if (u[i] > 0) return { i, side: 'sell', chip: 'half' };
+        return { i, side: '', chip: '25k' };
+      }
+      // the portfolio after every trade made by time t
+      function ledger(t) {
+        let cash = START_CASH, last = null;
+        const u = units.slice(), cost = units.map((n) => (n ? EACH : 0));
+        for (let k = 0; k * SHOW + TRADE <= t; k++) {
+          const d = decide(k, cash, u), at = k * SHOW + TRADE, p = priceAt(d.i, at);
+          if (d.side === 'buy') { const n = d.amt / p; u[d.i] += n; cost[d.i] += d.amt; cash -= d.amt; last = { ...d, at, n, amt: d.amt }; }
+          else if (d.side === 'sell') { const n = u[d.i] / 2; u[d.i] -= n; cost[d.i] /= 2; cash += n * p; last = { ...d, at, n, amt: n * p }; }
+        }
+        return { cash, u, cost, last };
+      }
+      const qty = (n) => (n < 100 ? n.toFixed(1) : Math.round(n).toLocaleString('en-NZ'));
+      // the centre of an element, as a percentage of the screen
+      function spot(node, fx = 0.5, fy = 0.5) {
+        const b = m.box.getBoundingClientRect(), r = node.getBoundingClientRect();
+        if (!r.width || !r.height) return null;   // hidden in this layout (the phone layout drops the market list)
+        return [((r.left + r.width * fx - b.left) / b.width) * 100, ((r.top + r.height * fy - b.top) / b.height) * 100];
+      }
       const signed = (v) => (v < 0 ? '−' : '+') + money(Math.abs(v), 0);
       return {
         visible: () => !m.panel.hidden,
-        reset() { newsKey = ''; selShown = -1; },
+        reset() { newsKey = ''; selShown = -1; posKey = ''; },
         render(now) {
           q('[data-clock]').textContent = clock(now.left);
           q('[data-act]').textContent = 'Act ' + now.act;
-          const sel = ORDER[Math.floor(now.t / SHOW) % ORDER.length];
-          let value = START_CASH;
+          const k = Math.floor(now.t / SHOW), u0 = now.t - k * SHOW;
+          const st = ledger(now.t);
+          const before = ledger(k * SHOW - 0.001);
+          const plan = decide(k, before.cash, before.u);
+          const sel = u0 >= PICK ? plan.i : ORDER[(((k - 1) % ORDER.length) + ORDER.length) % ORDER.length];
+          let value = st.cash;
           rows.forEach((row, i) => {
             const p = now.prices[i], ch = (p / D.assets[i].open - 1) * 100;
             row.querySelector('.px').textContent = money(p, DEC[i]);
             row.querySelector('.chg').textContent = pct(ch);
             row.classList.toggle('down', ch < 0);
             row.classList.toggle('sel', i === sel);
-            value += units[i] * p;
+            value += st.u[i] * p;
           });
+          q('[data-cash]').textContent = money(st.cash, 0);
           q('[data-value]').textContent = money(value, 0);
           const pl = (value / 100000 - 1) * 100;
           const plEl = q('[data-pl]');
           plEl.textContent = pct(pl);
           plEl.classList.toggle('down', pl < 0);
-          pos.forEach((el2) => {
-            const i = Number(el2.dataset.i), v = units[i] * now.prices[i];
+          const held = D.assets.map((_, i) => i).filter((i) => st.u[i] > 1e-6);
+          if (held.join() !== posKey) {
+            posKey = held.join();
+            posBox.innerHTML = held.map((i) => `<div class="stu-pos" data-i="${i}"><p><span class="sym">${esc(D.assets[i].sym)}</span><span class="long">Long</span></p><p><span class="val"></span><span class="gain"></span></p></div>`).join('');
+          }
+          posBox.querySelectorAll('.stu-pos').forEach((el2) => {
+            const i = Number(el2.dataset.i), v = st.u[i] * now.prices[i];
             el2.querySelector('.val').textContent = money(v, 0);
-            const g = el2.querySelector('.gain');
-            g.textContent = signed(v - EACH);
-            el2.classList.toggle('down', v < EACH);
+            el2.querySelector('.gain').textContent = signed(v - st.cost[i]);
+            el2.classList.toggle('down', v < st.cost[i]);
+            el2.classList.toggle('sel', i === sel);
           });
 
           // the chosen market: header, candles, axis and the student's entry price
@@ -744,8 +810,8 @@
           const chEl = q('[data-chg]');
           chEl.textContent = pct(ch);
           chEl.classList.toggle('down', ch < 0);
-          q('[data-hold]').innerHTML = units[sel]
-            ? `You hold <b>${Math.round(units[sel]).toLocaleString('en-NZ')} ${esc(A.sym)}</b> worth <b>${money(units[sel] * p, 0)}</b>`
+          q('[data-hold]').innerHTML = st.u[sel] > 1e-6
+            ? `You hold <b>${qty(st.u[sel])} ${esc(A.sym)}</b> worth <b>${money(st.u[sel] * p, 0)}</b>`
             : `You hold no ${esc(A.sym)}`;
           if (sel !== selShown && selShown !== -1 && !reduced) svg.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
           selShown = sel;
@@ -776,11 +842,63 @@
             const v = hi - (hi - lo) * f;
             return `<span style="top:${(f * 100).toFixed(1)}%">${money(v, Math.min(DEC[sel], 2))}</span>`;
           }).join('');
-          const inRange = units[sel] && A.open > lo && A.open < hi;
+          const avg = st.u[sel] > 1e-6 ? st.cost[sel] / st.u[sel] : 0;
+          const inRange = avg && avg > lo && avg < hi;
           entry.hidden = !inRange;
           if (inRange) {
-            entry.textContent = 'You in at ' + money(A.open, 2);
-            entry.style.top = (Y(A.open) / 1.2) + '%';
+            entry.textContent = 'You in at ' + money(avg, 2);
+            entry.style.top = (Y(avg) / 1.2) + '%';
+          }
+
+          // the amount chip and the order size: last cycle's until this cycle's chip is pressed
+          const prevPlan = decide(k - 1, ledger(k * SHOW - SHOW - 0.001).cash, ledger(k * SHOW - SHOW - 0.001).u);
+          const chipNow = u0 >= CHIP ? plan.chip : (k > 0 ? prevPlan.chip : '25k');
+          const planNow = u0 >= CHIP ? plan : prevPlan;
+          chips.forEach((c) => c.classList.toggle('on', c.dataset.chip === chipNow));
+          const orderAmt = planNow.side === 'sell' ? (ledger(now.t).u[planNow.i] / 2) * now.prices[planNow.i] : (planNow.amt || 25000);
+          q('[data-order]').textContent = money(orderAmt, 0);
+          q('[data-amt]').textContent = '$ ' + Math.round(orderAmt).toLocaleString('en-NZ');
+
+          // the trade notice, as the game shows it under the chart
+          const L = st.last, since = L ? now.t - L.at : 99;
+          if (since >= 0 && since < TOAST) {
+            const word = L.side === 'buy' ? 'Bought' : 'Sold';
+            const txt = `✓ ${word} ${qty(L.n)} ${D.assets[L.i].sym} · ${money(L.amt, 0)}`;
+            if (toast.textContent !== txt) toast.textContent = txt;
+            toast.dataset.side = L.side;
+            const fin = Math.min(1, since / 0.2), fout = Math.min(1, (TOAST - since) / 0.3);
+            toast.style.opacity = String(Math.min(fin, fout));
+            toast.style.transform = reduced ? 'translateX(-50%)' : `translate(-50%, ${((1 - fin) * 6).toFixed(1)}px)`;
+          } else toast.style.opacity = '0';
+
+          // the cursor: market, amount, then Buy or Sell, then back to the chart
+          btns.forEach((b2) => b2.classList.toggle('press', b2.dataset.btn === plan.side && u0 >= TRADE && u0 < TRADE + 0.16));
+          if (!reduced) {
+            const row = rows[plan.i], chipEl = chips.find((c) => c.dataset.chip === plan.chip) || chips[1];
+            const btn = btns.find((b2) => b2.dataset.btn === plan.side);
+            const chart = q('.stu-chart');
+            const rest = spot(chart, 0.56, 0.42) || [60, 50];
+            const stops = [[0, rest], [PICK, spot(row, 0.42, 0.5) || rest], [CHIP, spot(chipEl) || rest], [TRADE, (btn && spot(btn, 0.46, 0.55)) || rest], [REST, rest]];
+            let at2 = stops[0][1];
+            for (let j = 1; j < stops.length; j++) {
+              const [tj, pj] = stops[j], pp = stops[j - 1][1];
+              if (u0 >= tj) at2 = pj;
+              else if (u0 > tj - MOVE) { const e = eio((u0 - (tj - MOVE)) / MOVE); at2 = [pp[0] + (pj[0] - pp[0]) * e, pp[1] + (pj[1] - pp[1]) * e]; break; }
+              else break;
+            }
+            const clicks = [PICK, CHIP].concat(btn ? [TRADE] : []);
+            const c0 = clicks.filter((c) => u0 >= c).pop();
+            const dt = c0 == null ? 9 : u0 - c0;
+            cursor.style.left = at2[0].toFixed(2) + '%';
+            cursor.style.top = at2[1].toFixed(2) + '%';
+            cursor.style.transform = dt < 0.14 ? 'scale(0.86)' : 'none';
+            if (dt < 0.45) {
+              const pr = dt / 0.45, e = 1 - Math.pow(1 - pr, 3);
+              ripple.style.left = at2[0].toFixed(2) + '%';
+              ripple.style.top = at2[1].toFixed(2) + '%';
+              ripple.style.opacity = String(0.55 * (1 - e));
+              ripple.style.transform = `translate(-50%, -50%) scale(${(0.9 + 0.7 * e).toFixed(3)})`;
+            } else ripple.style.opacity = '0';
           }
 
           const items = headlinesBy(now.t, 3);
