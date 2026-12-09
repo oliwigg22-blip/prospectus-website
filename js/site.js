@@ -305,7 +305,7 @@
 
     function makeWall() {
       const m = mount('panel-wall', 'wall',
-        'MarketMind’s second screen during the same recorded game: a live price chart for each of the five markets, and every headline as it breaks.',
+        'MarketMind’s charts and news during the same recorded game: a live price chart for each of the five markets, and every headline as it breaks.',
         `<div class="tv-bar">${logo()}<span class="tv-clock" data-clock></span><span class="tv-act" data-act></span><span class="tv-code">join code <b>H4QZ7</b></span></div>
          <div class="wall-body">
            <div class="wall-mkts"><p class="tv-label">The market</p><div class="wall-grid">${D.assets.map((x, i) => `
@@ -369,7 +369,7 @@
       const START_CASH = 75000, EACH = 25000 / 3, HELD = [0, 1, 2];
       const units = D.assets.map((x, i) => (HELD.includes(i) ? EACH / x.open : 0));
       const m = mount('panel-student', 'stu',
-        'A student’s screen during the same recorded game: the five markets down the left, a live price chart, the student’s holdings and the latest news.',
+        'A student’s view of the same recorded game: the five markets down the left, a live price chart, the student’s holdings and the latest news.',
         `<div class="stu-bar">${logo()}<span class="stu-live">Live</span><span class="tv-act" data-act></span><span class="tv-clock stu-clock" data-clock></span>
            <dl class="stu-stats"><div><dt>Cash</dt><dd>${money(START_CASH, 0)}</dd></div><div><dt>Value</dt><dd data-value></dd></div><div><dt>P&amp;L</dt><dd data-pl></dd></div></dl></div>
          <div class="stu-body">
