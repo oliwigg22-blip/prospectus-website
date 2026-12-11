@@ -123,7 +123,7 @@ button { font: inherit; color: inherit; }
   transition: border-color 200ms ease;
 }
 .top[data-scrolled] { border-bottom-color: var(--rule); }
-.top-in { display: flex; align-items: center; gap: 32px; min-height: 72px; }
+.top-in { position: relative; display: flex; align-items: center; gap: 32px; min-height: 72px; }
 .top-logo { flex: none; margin-right: auto; }
 .top-logo img { width: 148px; }
 .top-nav { display: flex; gap: 24px; }
@@ -144,8 +144,41 @@ button { font: inherit; color: inherit; }
     @keyframes progress { to { transform: scaleX(1); } }
   }
 }
-@media (max-width: 860px) { .top-nav { display: none; } }
-@media (max-width: 400px) { .top-logo img { width: 120px; } .top-in { gap: 16px; } }
+/* the Products menu: a plain <details>, so it opens without script too */
+/* the menu lines up with the page's right margin, so it never runs off the side */
+.products summary {
+  display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none;
+  font-weight: 600; font-size: 1rem; color: var(--ink-2);
+}
+.products summary::-webkit-details-marker { display: none; }
+.products summary::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 180ms var(--ease-out); }
+.products[open] summary::after { transform: translateY(4px) rotate(225deg); }
+.products[open] summary { color: var(--ink); }
+.products-menu {
+  position: absolute; top: calc(100% + 4px); right: var(--gutter); width: min(420px, calc(100vw - 2 * var(--gutter))); padding: 8px;
+  background: #fff; border-radius: 12px; box-shadow: 0 18px 50px rgba(25, 27, 32, 0.18), 0 2px 8px rgba(25, 27, 32, 0.08); /* taste-skill-ignore: an open menu sits above the page */
+}
+.top-nav .products-menu a { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px; border-radius: 8px; color: var(--ink); transition: background-color 140ms ease; }
+.top-nav .products-menu a::after { content: none; }
+.products-menu svg { width: 40px; height: 40px; }
+.products-menu b { display: block; font-size: 1.125rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.25; }
+.products-menu a > span > span { display: block; margin-top: 4px; font-weight: 500; font-size: 0.9375rem; line-height: 1.45; color: var(--ink-2); }
+.products-menu em { display: block; margin-top: 6px; font-style: normal; font-weight: 700; font-size: 0.875rem; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .products summary:hover { color: var(--ink); } .top-nav .products-menu a:hover { background: var(--ivory); } }
+@media (prefers-reduced-motion: no-preference) {
+  .products[open] .products-menu { animation: menu-in 180ms var(--ease-out); transform-origin: 60% 0; }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+}
+@media (max-width: 860px) {
+  .top-nav > a { display: none; }
+  .products summary { min-height: 44px; }
+}
+/* where Products comes first of several links (MarketMind's page), the menu hangs from its own button */
+@media (min-width: 861px) {
+  .products-start { position: relative; }
+  .products-start .products-menu { right: auto; left: -20px; transform-origin: 40px 0; }
+}
+@media (max-width: 480px) { .top-logo img { width: 112px; } .top-in { gap: 16px; } }
 
 section[id] { scroll-margin-top: 88px; }
 
@@ -600,6 +633,17 @@ section[id] { scroll-margin-top: 88px; }
 .glance-list dt { font-weight: 800; font-size: clamp(1.125rem, 1.6vw, 1.375rem); letter-spacing: -0.015em; line-height: 1.2; }
 .glance-list dd { margin-top: 6px; color: var(--ink-2); font-size: 0.9375rem; line-height: 1.45; }
 .glance + .how { padding-top: clamp(80px, 9vw, 120px); }
+
+/* ---------- home: the big line ---------- */
+.say { margin-top: clamp(24px, 4vw, 56px); background: var(--ink); color: var(--ivory); padding-block: clamp(72px, 11vw, 160px); }
+.say-title { font-size: clamp(1.75rem, 9.7vw, 8.25rem); font-weight: 800; line-height: 0.98; letter-spacing: -0.045em; margin-left: -0.04em; }
+.say-title .ln { display: block; white-space: nowrap; overflow: hidden; padding: 0.04em 0.06em 0.14em 0.04em; margin: -0.04em 0 -0.12em -0.04em; }
+.say-title .w { display: inline-block; }
+.say-text { margin-top: clamp(28px, 4vw, 48px); max-width: 34em; font-size: clamp(1.125rem, 1.6vw, 1.375rem); line-height: 1.5; color: #d9d6ce; }
+@media (prefers-reduced-motion: no-preference) {
+  .js .say-title .w { transition: transform 900ms var(--ease-out); transition-delay: calc(var(--k) * 70ms); }
+  .js .say:not([data-in]) .say-title .w { transform: translateY(115%); }
+}
 
 /* ---------- home: what we make ---------- */
 .make { padding-top: clamp(48px, 6vw, 88px); }

@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/Manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=20261210d">
+<link rel="stylesheet" href="css/site.css?v=20261211a">
 <script>(function(h){h.classList.add('js');try{if(!sessionStorage.getItem('intro-seen')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){h.classList.add('intro-on');sessionStorage.setItem('intro-seen','1')}}catch(e){}})(document.documentElement)</script>
 </head>
 <body>
@@ -33,7 +33,14 @@
     <a class="top-logo" href="index.html" aria-label="Prospectus, home">
       <img src="assets/web/prospectus_lockup_reference_ink-160.webp" srcset="assets/web/prospectus_lockup_reference_ink-160.webp 160w, assets/web/prospectus_lockup_reference_ink-240.webp 240w, assets/web/prospectus_lockup_reference_ink-320.webp 320w" sizes="148px" width="148" height="27" alt="Prospectus">
     </a>
-    <nav class="top-nav" aria-label="On this page">
+    <nav class="top-nav" aria-label="Main">
+      <details class="products products-start" data-products>
+        <summary>Products</summary>
+        <div class="products-menu">
+          <a href="marketmind.html" aria-current="page"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="mm-top-nav"><polygon points="0,0 100,0 100,34 80,46 64,38 46,62 30,50 0,70"/></clipPath></defs><path d="M8,92 L8,10 L28,10 L50,48 L72,10 L92,10 L92,92 L74,92 L74,44 L56,76 L44,76 L26,44 L26,92 Z" fill="#191b20"/><path fill="#3a7bfd" d="M8,92 L8,10 L28,10 L50,48 L72,10 L92,10 L92,92 L74,92 L74,44 L56,76 L44,76 L26,44 L26,92 Z" clip-path="url(#mm-top-nav)"/></svg><span><b>MarketMind</b><span>For universities. High-school visitors trade shares, oil and gold, and learn what makes prices move.</span><em>Available now</em></span></a>
+          <a href="index.html#school-game"><svg viewBox="8 8 48 48" aria-hidden="true"><path d="M14 28h36v14H14z" fill="#ffb454"/><path d="M11 42h42v11H11z" fill="#3a4f5a"/><path d="M17 17h30l8 11H9z" fill="#f0c436"/></svg><span><b>School open-day game</b><span>For secondary schools. Year 8 students run a food stall and learn the basics of business.</span><em>Coming in 2027</em></span></a>
+        </div>
+      </details>
       <a href="#how">How it runs</a>
       <a href="#get">What you get</a>
       <a href="#it">For IT teams</a>
@@ -48,7 +55,7 @@
   <section class="hero wrap" aria-labelledby="hero-title">
     <h1 class="hero-title" id="hero-title" aria-label="MarketMind"><span aria-hidden="true"><span class="l" style="--k:0">M</span><span class="l" style="--k:1">a</span><span class="l" style="--k:2">r</span><span class="l" style="--k:3">k</span><span class="l" style="--k:4">e</span><span class="l" style="--k:5">t</span><span class="l" style="--k:6">M</span><span class="l" style="--k:7">i</span><span class="l" style="--k:8">n</span><span class="l" style="--k:9">d</span></span></h1>
     <div class="hero-text">
-    <p class="hero-statement" data-rise style="--i:1">A game universities run at open days. Visiting high-school students trade shares, oil and gold for about 11&nbsp;minutes.</p>
+    <p class="hero-statement" data-rise style="--i:1">A game universities run at open days. Visiting high-school students trade shares, oil and gold for about 11&nbsp;minutes, and learn what makes prices move.</p>
     <div class="actions" data-rise style="--i:2">
       <a class="button" href="mailto:oliver@prospectus.co.nz?subject=MarketMind">Email us to see it</a>
       <span class="address"><a href="mailto:oliver@prospectus.co.nz?subject=MarketMind">oliver@prospectus.co.nz</a> <button class="copy" type="button" data-copy="oliver@prospectus.co.nz">Copy</button></span>
@@ -274,6 +281,6 @@
     <p class="foot-legal">© 2026 Prospectus Limited, Auckland, New Zealand. NZBN 9429054142640.</p>
   </div>
 </footer>
-<script src="js/site.js?v=20261210d" defer></script>
+<script src="js/site.js?v=20261211a" defer></script>
 </body>
 </html>

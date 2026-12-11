@@ -36,6 +36,15 @@
     onScroll();
   }
 
+  /* the Products menu closes when you press Escape, click somewhere else or pick something */
+  const products = document.querySelector('[data-products]');
+  if (products) {
+    const shut = () => { products.open = false; };
+    document.addEventListener('click', (e) => { if (products.open && (!products.contains(e.target) || e.target.closest('a'))) shut(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && products.open) { shut(); products.querySelector('summary').focus(); } });
+    products.addEventListener('focusout', (e) => { if (e.relatedTarget && !products.contains(e.relatedTarget)) shut(); });
+  }
+
   /* copy the email address */
   document.querySelectorAll('[data-copy]').forEach((b) => {
     b.addEventListener('click', async () => {
@@ -64,11 +73,13 @@
 
   /* text rises in once as each section arrives; pictures are never hidden */
   const toReveal = document.querySelectorAll('[data-reveal], .mm-screen');
+  const say = document.querySelector('[data-say]');
   if ('IntersectionObserver' in window && !reduced) {
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (e.isIntersecting) { e.target.setAttribute('data-in', ''); io.unobserve(e.target); }
     }), { rootMargin: '0px 0px -8% 0px' });
     toReveal.forEach((x) => io.observe(x));
+    if (say) new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { say.setAttribute('data-in', ''); o.disconnect(); } }, { threshold: 0.3 }).observe(say);
   } else {
     toReveal.forEach((x) => x.setAttribute('data-in', ''));
   }
